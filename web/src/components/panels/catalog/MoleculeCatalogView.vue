@@ -68,6 +68,84 @@ const receptorMissingAtoms = computed<MissingAtom[]>(() => {
   const raw = preparationReport.value?.['missingAtoms']
   return Array.isArray(raw) ? (raw as MissingAtom[]) : []
 })
+
+/** Counts/values from the receptor preparation report, for the decision table. */
+const receptorPreparationDecisions = computed<{ label: string; value: string }[]>(() => {
+  const report = preparationReport.value
+  if (!report || !isReceptor.value) return []
+  const number = (key: string): number | null => {
+    const value = report[key]
+    return typeof value === 'number' ? value : null
+  }
+  const count = (key: string): number => {
+    const value = report[key]
+    return Array.isArray(value) ? value.length : 0
+  }
+  const text = (key: string): string | null => {
+    const value = report[key]
+    return typeof value === 'string' && value.trim() ? value : null
+  }
+  const rows = [
+    {
+      label: t('catalog.prepAtoms'),
+      value:
+        number('inputAtoms') !== null || number('outputAtoms') !== null
+          ? `${number('inputAtoms') ?? '—'} → ${number('outputAtoms') ?? '—'}`
+          : null,
+    },
+    {
+      label: t('catalog.prepResidues'),
+      value:
+        number('inputResidues') !== null || number('validResidues') !== null
+          ? `${number('inputResidues') ?? '—'} → ${number('validResidues') ?? '—'}`
+          : null,
+    },
+    {
+      label: t('catalog.prepDeletedWaters'),
+      value: count('deletedWaters') ? String(count('deletedWaters')) : null,
+    },
+    {
+      label: t('catalog.prepDeletedHetero'),
+      value: count('deletedHetero') ? String(count('deletedHetero')) : null,
+    },
+    {
+      label: t('catalog.prepKeptWaters'),
+      value: count('keptWaters') ? String(count('keptWaters')) : null,
+    },
+    {
+      label: t('catalog.prepKeptHetero'),
+      value: count('keptHetero') ? String(count('keptHetero')) : null,
+    },
+    {
+      label: t('catalog.prepHistidine'),
+      value: count('histidineStates') ? String(count('histidineStates')) : null,
+    },
+    {
+      label: t('catalog.prepAltloc'),
+      value: [
+        text('altlocPolicy'),
+        count('removedAltlocResidues')
+          ? `${count('removedAltlocResidues')} ${t('catalog.prepRemovedAltloc')}`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(' · ') || null,
+    },
+    {
+      label: t('catalog.prepIgnored'),
+      value: count('ignoredResidues') ? String(count('ignoredResidues')) : null,
+    },
+    {
+      label: t('catalog.prepWarnings'),
+      value: count('warnings') ? String(count('warnings')) : null,
+    },
+    {
+      label: t('catalog.prepAssumptions'),
+      value: count('assumptions') ? String(count('assumptions')) : null,
+    },
+  ]
+  return rows.filter((row): row is { label: string; value: string } => Boolean(row.value))
+})
 const selectedState = computed<string>({
   get: () => {
     const raw = active.value?.metadata?.['selectedState']
@@ -1282,6 +1360,20 @@ async function applySuggestion(id: string): Promise<void> {
             </div>
           </section>
           <section
+            v-if="receptorPreparationDecisions.length"
+            class="catalog-preparation"
+          >
+            <h3>{{ t('catalog.preparationDecisions') }}</h3>
+            <p class="muted">{{ t('catalog.preparationDecisionsHint') }}</p>
+            <dl class="catalog-decisions">
+              <template v-for="row in receptorPreparationDecisions" :key="row.label">
+                <dt>{{ row.label }}</dt>
+                <dd>{{ row.value }}</dd>
+              </template>
+            </dl>
+          </section>
+
+          <section
             v-if="preparationReport && (isReceptor ? receptorMissingAtoms.length > 0 : ligandStates.length > 0)"
             class="catalog-preparation"
           >
@@ -1497,6 +1589,23 @@ async function applySuggestion(id: string): Promise<void> {
 .catalog-receptor-note--muted { border-left-color: var(--vs-border); }
 .catalog-detail__view { height: 180px; margin: 8px 0; }
 .catalog-preparation { margin-top: 10px; }
+.catalog-decisions {
+  display: grid;
+  grid-template-columns: minmax(110px, auto) minmax(0, 1fr);
+  gap: 4px 10px;
+  margin: 6px 0 0;
+  font-size: 12px;
+}
+
+.catalog-decisions dt {
+  color: var(--vs-text-muted);
+}
+
+.catalog-decisions dd {
+  margin: 0;
+  word-break: break-word;
+}
+
 .catalog-missing-atoms { margin: 4px 0; padding-left: 18px; font-size: 11.5px; }
 .catalog-detail dl { display: grid; grid-template-columns: 82px 1fr; gap: 4px 8px; font-size: 11.5px; }
 .catalog-detail dt { color: var(--vs-text-faint); }

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { DataAnalysis, Download, RefreshRight, VideoPause, VideoPlay } from '@element-plus/icons-vue'
-import { ElButton, ElInput, ElInputNumber, ElMessage, ElOption, ElProgress, ElSelect, ElSlider, ElSwitch } from 'element-plus'
+import { ElAlert, ElButton, ElInput, ElInputNumber, ElMessage, ElOption, ElProgress, ElRadioButton, ElRadioGroup, ElSelect, ElSlider, ElSwitch } from 'element-plus'
 import { computed, onMounted, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import HelpLink from '@/components/HelpLink.vue'
 import MoleculeSelect from '@/components/common/MoleculeSelect.vue'
@@ -14,10 +14,17 @@ import { useDockingStore } from '@/stores/docking'
 import { useDockingFormStore } from '@/stores/docking-form'
 import { useMoleculeStore } from '@/stores/molecules'
 import type { ScoringFunction } from '@/types/api'
+import {
+  DOCKING_PRESETS,
+  presetForExhaustiveness,
+  type DockingPreset,
+} from '@/utils/docking-presets'
 
 const { t } = useI18n()
+const route = useRoute()
 const router = useRouter()
 const docking = useDockingStore()
+const fromExample = computed(() => route.query.fromExample === '1')
 const molecules = useMoleculeStore()
 const box = useBoxStore()
 
@@ -49,6 +56,18 @@ const {
 
 const hasReceptor = computed(() => molecules.hasReceptor)
 const hasLigand = computed(() => molecules.hasLigand)
+
+/**
+ * A visible shortcut for Vina's search effort. It deliberately changes only
+ * exhaustiveness; the selected value is still sent with the run and appears
+ * in Methods, so a preset cannot hide the actual parameter.
+ */
+const preset = computed<DockingPreset>({
+  get: () => presetForExhaustiveness(exhaustiveness.value),
+  set: (value) => {
+    if (value !== 'custom') exhaustiveness.value = DOCKING_PRESETS[value]
+  },
+})
 
 const selectedEnsembleReceptors = computed(() =>
   molecules.usableReceptors.filter((mol) => ensembleReceptorIds.value.includes(mol.id)),
@@ -137,6 +156,7 @@ function preparationSummary(): Record<string, unknown> | null {
     altlocPolicy: report.altlocPolicy ?? 'blank/default',
     removedAltlocResidues: report.removedAltlocResidues?.length ?? 0,
     assumptions: report.assumptions ?? [],
+    warnings: report.warnings ?? [],
     incompleteResidues: report.incompleteResidues ?? 0,
     completenessPolicy: report.completenessPolicy ?? 'report-only',
   }
@@ -284,6 +304,16 @@ function openReport(): void {
 
       <!-- Form (idle state) -->
       <div v-else-if="!docking.isRunning && !docking.isCompleted" class="form">
+        <ElAlert
+          v-if="fromExample"
+          type="info"
+          :closable="false"
+          show-icon
+          :title="t('docking.exampleBanner.title')"
+        >
+          <p class="example-banner__body">{{ t('docking.exampleBanner.body') }}</p>
+          <p class="example-banner__note">{{ t('docking.exampleBanner.note') }}</p>
+        </ElAlert>
         <div class="form__field form__inline">
           <ElSwitch v-model="ensembleMode" @change="ensureEnsembleSelection" />
           <span class="form__option-label">{{ t('docking.ensemble.toggle') }}</span>
@@ -313,6 +343,16 @@ function openReport(): void {
           <ElSelect v-model="scoring" size="small" style="width: 100%">
             <ElOption v-for="opt in scoringOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
           </ElSelect>
+        </div>
+
+        <div class="form__field">
+          <label class="form__label">{{ t('docking.presets.label') }}</label>
+          <ElRadioGroup v-model="preset" size="small">
+            <ElRadioButton label="quick">{{ t('docking.presets.quick') }}</ElRadioButton>
+            <ElRadioButton label="standard">{{ t('docking.presets.standard') }}</ElRadioButton>
+            <ElRadioButton label="thorough">{{ t('docking.presets.thorough') }}</ElRadioButton>
+          </ElRadioGroup>
+          <div class="form__hint">{{ t('docking.presets.hint') }}</div>
         </div>
 
         <div class="form__field">
@@ -496,6 +536,17 @@ function openReport(): void {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.example-banner__body,
+.example-banner__note {
+  margin: 4px 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.example-banner__note {
+  color: var(--vs-text-muted);
 }
 
 .form__field {

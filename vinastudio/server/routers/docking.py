@@ -412,6 +412,10 @@ def batch_docking(request: BatchDockingRequest) -> BatchJobCreated:
                 raise InvalidInputError(
                     f"selected molecule {member['name']} has no usable source or PDBQT"
                 )
+        if request.selectionLimit is not None:
+            # A pilot is a deliberately partial run of the frozen selection;
+            # the selection itself stays intact for the following full run.
+            ligands = ligands[: request.selectionLimit]
     if not ligands:
         raise InvalidInputError("ligands list is empty")
     _validate_box(request.receptorPath, request.center, request.size)
@@ -447,6 +451,8 @@ def batch_docking(request: BatchDockingRequest) -> BatchJobCreated:
     if request.selectionId:
         params["selection_id"] = request.selectionId
         params["label"] = params_label
+        if request.selectionLimit is not None:
+            params["selection_limit"] = request.selectionLimit
     if request.parallelism is not None:
         params["parallelism"] = request.parallelism
 

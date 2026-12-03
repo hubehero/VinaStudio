@@ -58,7 +58,7 @@ function readBoolean(source: Record<string, unknown>, key: string): boolean {
   return source[key] === true
 }
 
-interface PreparationSummary {
+export interface PreparationSummary {
   deletedWaters: number
   deletedHetero: number
   keptWaters: number
@@ -69,9 +69,11 @@ interface PreparationSummary {
   removedAltlocResidues: number
   incompleteResidues: number
   completenessPolicy: string
+  warnings: string[]
+  assumptions: string[]
 }
 
-function readPreparation(params: Record<string, unknown>): PreparationSummary | null {
+export function readPreparation(params: Record<string, unknown>): PreparationSummary | null {
   const value = params['preparation']
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null
   const source = value as Record<string, unknown>
@@ -99,6 +101,12 @@ function readPreparation(params: Record<string, unknown>): PreparationSummary | 
       typeof source['completenessPolicy'] === 'string' && source['completenessPolicy'].length > 0
         ? source['completenessPolicy']
         : 'report-only',
+    warnings: Array.isArray(source['warnings'])
+      ? source['warnings'].filter((item): item is string => typeof item === 'string')
+      : [],
+    assumptions: Array.isArray(source['assumptions'])
+      ? source['assumptions'].filter((item): item is string => typeof item === 'string')
+      : [],
   }
 }
 

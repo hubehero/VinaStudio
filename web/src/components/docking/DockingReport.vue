@@ -12,6 +12,7 @@ import DockingCharts from '@/components/docking/analysis/DockingCharts.vue'
 import IfpSection from '@/components/docking/IfpSection.vue'
 import type { PoseFindingSeverity } from '@/types/api'
 import { useDockingStore } from '@/stores/docking'
+import { readPreparation } from '@/utils/methods-paragraph'
 
 const { t, te } = useI18n()
 const docking = useDockingStore()
@@ -83,6 +84,62 @@ const scoringText = computed(() => {
 })
 
 const elapsedText = computed(() => formatElapsed(docking.elapsedMs))
+
+const preparation = computed(() => {
+  const params = docking.jobResult?.params as Record<string, unknown> | null
+  return params ? readPreparation(params) : null
+})
+
+const preparationRows = computed<{ label: string; value: string }[]>(() => {
+  const report = preparation.value
+  if (!report) return []
+  const rows = [
+    {
+      label: t('docking.resultsReport.prepDeletedWaters'),
+      value: String(report.deletedWaters),
+    },
+    {
+      label: t('docking.resultsReport.prepDeletedHetero'),
+      value: String(report.deletedHetero),
+    },
+    {
+      label: t('docking.resultsReport.prepKeptWaters'),
+      value: String(report.keptWaters),
+    },
+    {
+      label: t('docking.resultsReport.prepKeptHetero'),
+      value: String(report.keptHetero),
+    },
+    {
+      label: t('docking.resultsReport.prepIgnored'),
+      value: String(report.ignoredResidues),
+    },
+    {
+      label: t('docking.resultsReport.prepHistidine'),
+      value: String(report.histidineStates.length),
+    },
+    {
+      label: t('docking.resultsReport.prepAltloc'),
+      value: t('docking.resultsReport.prepRemoved', {
+        policy: report.altlocPolicy,
+        n: report.removedAltlocResidues,
+      }),
+    },
+    {
+      label: t('docking.resultsReport.prepIncomplete'),
+      value: String(report.incompleteResidues),
+    },
+    {
+      label: t('docking.resultsReport.prepWarnings'),
+      value: String(report.warnings.length),
+    },
+    {
+      label: t('docking.resultsReport.prepAssumptions'),
+      value: String(report.assumptions.length),
+    },
+  ]
+  return rows
+})
 
 const protocol = computed(() => {
   const params = docking.jobResult?.params as Record<string, unknown> | null
@@ -329,6 +386,24 @@ async function downloadCsv(): Promise<void> {
             <dd class="vs-mono">{{ protocol.center }} / {{ protocol.size }}</dd>
           </div>
         </dl>
+
+        <section v-if="docking.hasResult" class="report-section">
+          <h4 class="report-section__title">
+            {{ t('docking.resultsReport.preparationTitle') }}
+          </h4>
+          <p v-if="!preparation" class="report-hint">
+            {{ t('docking.resultsReport.preparationMissing') }}
+          </p>
+          <template v-else>
+            <dl class="report-meta report-preparation">
+              <div v-for="row in preparationRows" :key="row.label" class="report-meta__row">
+                <dt>{{ row.label }}</dt>
+                <dd>{{ row.value }}</dd>
+              </div>
+            </dl>
+            <p class="report-hint">{{ t('docking.resultsReport.preparationHint') }}</p>
+          </template>
+        </section>
 
         <!-- Running progress -->
         <div v-if="docking.isRunning" class="report-running">

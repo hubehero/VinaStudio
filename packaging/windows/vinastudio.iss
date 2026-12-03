@@ -7,7 +7,7 @@
 ; The /DVERSION flag overrides the default below.
 
 #ifndef VERSION
-  #define VERSION "0.7.4"
+  #define VERSION "0.7.5"
 #endif
 
 #define MyAppName "VinaStudio"

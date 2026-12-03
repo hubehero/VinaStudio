@@ -11,7 +11,7 @@ import { useBoxStore } from '@/stores/box'
 import { useDockingStore } from '@/stores/docking'
 import { useMoleculeStore } from '@/stores/molecules'
 
-const { t } = useI18n()
+const { t, tm } = useI18n()
 const router = useRouter()
 const molecules = useMoleculeStore()
 const box = useBoxStore()
@@ -36,7 +36,7 @@ async function runExample(): Promise<void> {
     return
   }
   ElMessage.success(t('workbench.example.done'))
-  void router.push('/docking')
+  void router.push('/docking?fromExample=1')
 }
 
 /**
@@ -179,6 +179,10 @@ const nextKey = computed(() => steps.value.find((step) => !step.ready)?.key ?? n
         </div>
         <div class="vs-card__body">
           <p class="example__desc">{{ t('workbench.example.desc') }}</p>
+          <ol class="example__steps">
+            <li v-for="step in tm('workbench.example.steps')" :key="step">{{ step }}</li>
+          </ol>
+          <p class="example__note">{{ t('workbench.example.note') }}</p>
           <ElButton type="primary" size="small" :loading="exampleRunning" @click="runExample">
             {{ t('workbench.example.button') }}
           </ElButton>
@@ -263,6 +267,21 @@ const nextKey = computed(() => steps.value.find((step) => !step.ready)?.key ?? n
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.example__steps {
+  margin: 8px 0;
+  padding-left: 18px;
+  color: var(--vs-text-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.example__note {
+  margin: 0 0 10px;
+  color: var(--vs-text-faint);
+  font-size: 11.5px;
+  line-height: 1.45;
 }
 
 .example__desc {

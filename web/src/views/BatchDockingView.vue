@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Document, Download, Files } from '@element-plus/icons-vue'
-import { ElAutoResizer, ElButton, ElInputNumber, ElMessage, ElOption, ElProgress, ElSelect, ElTable, ElTableColumn, ElTableV2 } from 'element-plus'
+import { ElAutoResizer, ElButton, ElInputNumber, ElMessage, ElOption, ElProgress, ElRadioButton, ElRadioGroup, ElSelect, ElTable, ElTableColumn, ElTableV2 } from 'element-plus'
 import type { Column } from 'element-plus'
 import { computed, h, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -14,6 +14,16 @@ import { useMoleculeStore } from '@/stores/molecules'
 import { useBoxStore } from '@/stores/box'
 import type { CatalogLibrary, CatalogSelection, ScoringFunction, BatchLigandItem } from '@/types/api'
 import { downloadTextFile } from '@/utils/download'
+import {
+  PILOT_LIGAND_COUNT,
+  pilotRows,
+  shouldOfferPilot,
+} from '@/utils/batch-pilot'
+import {
+  DOCKING_PRESETS,
+  presetForExhaustiveness,
+  type DockingPreset,
+} from '@/utils/docking-presets'
 
 const { t } = useI18n()
 const docking = useDockingStore()
@@ -29,6 +39,12 @@ const scoringOptions: { value: ScoringFunction; label: string }[] = [
 
 const scoring = ref<ScoringFunction>('vina')
 const exhaustiveness = ref(8)
+const preset = computed<DockingPreset>({
+  get: () => presetForExhaustiveness(exhaustiveness.value),
+  set: (value) => {
+    if (value !== 'custom') exhaustiveness.value = DOCKING_PRESETS[value]
+  },
+})
 const nPoses = ref(20)
 const energyRange = ref(3.0)
 const minRmsd = ref(1.0)
@@ -39,6 +55,11 @@ const catalogLibraries = ref<CatalogLibrary[]>([])
 const catalogLibraryId = ref('')
 const selection = ref<CatalogSelection | null>(null)
 const selectionOpen = ref(false)
+const pilotRun = ref(false)
+const pilotTotal = computed(
+  () => selection.value?.memberCount ?? ligands.value.length,
+)
+const pilotAvailable = computed(() => shouldOfferPilot(pilotTotal.value))
 
 const cpuCount = ref<number | null>(null) // vinaInfo 成功前置 null
 const parallelism = ref<number | null>(null)
@@ -165,6 +186,7 @@ function lipinskiClass(lig: { lipinskiViolations?: number | null }): string {
 function onSelectionPicked(picked: CatalogSelection): void {
   selection.value = picked
   ligands.value = []
+  pilotRun.value = false
   ElMessage.success(t('docking.batch.selectionReady', { n: picked.memberCount }))
 }
 
@@ -219,9 +241,13 @@ const queueColumns = computed<Column<QueueRow>[]>(() => [
 function clearLigands(): void {
   ligands.value = []
   selection.value = null
+  pilotRun.value = false
 }
 
-async function startBatch(): Promise<void> {
+async function startBatch(
+  rows: QueueRow[] | null = null,
+  selectionLimit: number | null = null,
+): Promise<void> {
   if (!canStart.value) return
 
   // Vina loads the receptor as PDBQT: the prepared rigid input, or the file
@@ -232,6 +258,10 @@ async function startBatch(): Promise<void> {
     return
   }
 
+  const chosen = rows ?? ligands.value
+  pilotRun.value =
+    selectionLimit !== null ||
+    (rows !== null && rows.length < ligands.value.length)
   const result = await docking.startBatch({
     receptorPath,
     flexReceptorPath: molecules.flexReceptorPath,
@@ -239,10 +269,13 @@ async function startBatch(): Promise<void> {
     size: box.size as [number, number, number],
     boxSource: box.source,
     // The batch API forbids extra fields; qed/lipinskiViolations are queue-only.
-    ...(selection.value
-      ? { selectionId: selection.value.id }
+    ...(rows === null && selection.value
+      ? {
+          selectionId: selection.value.id,
+          ...(selectionLimit !== null ? { selectionLimit } : {}),
+        }
       : {
-          ligands: ligands.value.map((row) => ({
+          ligands: chosen.map((row) => ({
             ligandPath: row.ligandPath,
             ligandPdbqtString: row.ligandPdbqtString,
             label: row.label,
@@ -262,6 +295,15 @@ async function startBatch(): Promise<void> {
   if (!result) {
     ElMessage.error(t('docking.batch.failed'))
   }
+}
+
+function startPilot(): void {
+  if (!pilotAvailable.value) return
+  if (selection.value) {
+    void startBatch(null, PILOT_LIGAND_COUNT)
+    return
+  }
+  void startBatch(pilotRows(ligands.value))
 }
 
 async function cancelBatch(): Promise<void> {
@@ -420,6 +462,16 @@ function formatElapsed(ms: number | null): string {
               </ElSelect>
             </div>
 
+            <div class="form__field">
+              <label class="form__label">{{ t('docking.presets.label') }}</label>
+              <ElRadioGroup v-model="preset" size="small">
+                <ElRadioButton label="quick">{{ t('docking.presets.quick') }}</ElRadioButton>
+                <ElRadioButton label="standard">{{ t('docking.presets.standard') }}</ElRadioButton>
+                <ElRadioButton label="thorough">{{ t('docking.presets.thorough') }}</ElRadioButton>
+              </ElRadioGroup>
+              <div class="form__hint">{{ t('docking.presets.hint') }}</div>
+            </div>
+
             <!-- Exhaustiveness -->
             <div class="form__field">
               <label class="form__label">{{ t('docking.exhaustiveness') }}</label>
@@ -454,9 +506,24 @@ function formatElapsed(ms: number | null): string {
               </div>
             </div>
 
+            <el-alert
+              v-if="pilotAvailable"
+              type="info"
+              :closable="false"
+              show-icon
+              :title="t('docking.batch.pilotHint', { n: pilotTotal })"
+              class="pilot-callout"
+            >
+              <template #default>
+                <ElButton size="small" :disabled="!canStart" @click="startPilot">
+                  {{ t('docking.batch.pilotStart') }}
+                </ElButton>
+              </template>
+            </el-alert>
+
             <!-- Actions -->
             <div class="form__actions">
-              <ElButton type="primary" :disabled="!canStart" @click="startBatch">
+              <ElButton type="primary" :disabled="!canStart" @click="startBatch()">
                 {{ t('docking.batch.start') }}
               </ElButton>
             </div>
@@ -504,6 +571,21 @@ function formatElapsed(ms: number | null): string {
                 <span class="results-stat__value">{{ formatElapsed(docking.batchElapsedMs) }}</span>
               </div>
             </div>
+
+            <el-alert
+              v-if="pilotRun && pilotTotal > 3"
+              type="info"
+              :closable="false"
+              show-icon
+              :title="t('docking.batch.pilotDone', { n: pilotTotal })"
+              class="pilot-callout"
+            >
+              <template #default>
+                <ElButton size="small" type="primary" @click="startBatch()">
+                  {{ t('docking.batch.pilotContinue') }}
+                </ElButton>
+              </template>
+            </el-alert>
 
             <el-alert
               v-if="docking.batchFailed > 0 && batchRows.length === 0"

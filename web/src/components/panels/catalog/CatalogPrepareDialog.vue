@@ -15,8 +15,18 @@ import { useI18n } from 'vue-i18n'
 import { api } from '@/api/http'
 import SequenceView from '@/components/panels/SequenceView.vue'
 import { useCatalogStore } from '@/stores/catalog'
-import { DEFAULT_LIGAND_OPTIONS, defaultReceptorOptions } from '@/stores/preparation-shared'
-import type { CatalogMolecule, LigandOptions, ReceptorOptions, ReceptorSequence } from '@/types/api'
+import {
+  DEFAULT_LIGAND_OPTIONS,
+  defaultReceptorOptions,
+  describeFailure,
+} from '@/stores/preparation-shared'
+import type {
+  CatalogMolecule,
+  LigandOptions,
+  PreparationFailure,
+  ReceptorOptions,
+  ReceptorSequence,
+} from '@/types/api'
 
 const props = defineProps<{
   modelValue: boolean
@@ -36,12 +46,19 @@ const keepText = ref('')
 const flexibleText = ref('')
 const sequence = ref<ReceptorSequence | null>(null)
 const sequenceLoading = ref(false)
+const failure = ref<PreparationFailure | null>(null)
 
 const open = computed({
   get: () => props.modelValue,
   set: (value: boolean) => emit('update:modelValue', value),
 })
 const isReceptor = computed(() => props.molecule?.kindHint === 'receptor')
+const canRelax = computed(
+  () =>
+    isReceptor.value &&
+    (failure.value?.residues.length ?? 0) > 0 &&
+    !receptor.value.allowBadResidues,
+)
 
 watch(
   () => props.modelValue,
@@ -52,6 +69,7 @@ watch(
     keepText.value = ''
     flexibleText.value = ''
     sequence.value = null
+    failure.value = null
     void loadSequence()
   },
 )
@@ -104,6 +122,7 @@ function parseResidues(value: string): string[] {
 async function run(): Promise<void> {
   const mol = props.molecule
   if (!mol || busy.value) return
+  failure.value = null
   busy.value = true
   try {
     const receptorOptions = isReceptor.value
@@ -132,10 +151,15 @@ async function run(): Promise<void> {
     emit('prepared')
     open.value = false
   } catch (cause) {
-    ElMessage.error(cause instanceof Error ? cause.message : t('catalog.prepareFailed'))
+    failure.value = describeFailure(cause)
   } finally {
     busy.value = false
   }
+}
+
+async function relaxAndRetry(): Promise<void> {
+  receptor.value.allowBadResidues = true
+  await run()
 }
 </script>
 
@@ -242,6 +266,31 @@ async function run(): Promise<void> {
           </template>
         </div>
       </template>
+
+      <div v-if="failure" class="prepare-failure" role="alert">
+        <div class="prepare-failure__title">{{ t('catalog.prepareErrorTitle') }}</div>
+        <p class="prepare-failure__message">{{ failure.message }}</p>
+        <p v-if="failure.residues.length" class="prepare-failure__residues">
+          <strong>{{ t('catalog.prepareRejectedResidues') }}:</strong>
+          {{ failure.residues.join(', ') }}
+        </p>
+        <p class="prepare-failure__hint">
+          {{
+            canRelax
+              ? t('catalog.prepareRelaxHint')
+              : t('catalog.prepareErrorHint')
+          }}
+        </p>
+        <ElButton
+          v-if="canRelax"
+          size="small"
+          type="warning"
+          :loading="busy"
+          @click="relaxAndRetry"
+        >
+          {{ t('catalog.prepareRelaxRetry') }}
+        </ElButton>
+      </div>
     </div>
 
     <template #footer>
@@ -257,6 +306,35 @@ async function run(): Promise<void> {
   flex-direction: column;
   gap: 8px;
 }
+.prepare-failure {
+  margin-top: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--vs-danger, #d9534f);
+  border-radius: var(--vs-radius-sm);
+  background: color-mix(in srgb, var(--vs-danger, #d9534f) 8%, transparent);
+  font-size: 12px;
+}
+
+.prepare-failure__title {
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.prepare-failure__message,
+.prepare-failure__residues,
+.prepare-failure__hint {
+  margin: 4px 0;
+}
+
+.prepare-failure__residues {
+  font-family: var(--vs-font-mono, monospace);
+  word-break: break-word;
+}
+
+.prepare-failure__hint {
+  color: var(--vs-text-muted);
+}
+
 .prepare-options__hint {
   margin: 0 0 4px;
   color: var(--vs-text-faint);

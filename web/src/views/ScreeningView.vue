@@ -12,6 +12,8 @@ import {
   ElMessage,
   ElOption,
   ElProgress,
+  ElRadioButton,
+  ElRadioGroup,
   ElSelect,
   ElTable,
   ElTableColumn,
@@ -38,6 +40,11 @@ import type {
   ScoringFunction,
 } from '@/types/api'
 import { downloadTextFile } from '@/utils/download'
+import {
+  DOCKING_PRESETS,
+  presetForExhaustiveness,
+  type DockingPreset,
+} from '@/utils/docking-presets'
 
 const { t } = useI18n()
 const screening = useScreeningStore()
@@ -59,6 +66,12 @@ const selection = ref<CatalogSelection | null>(null)
 // -- config form (BatchDockingView field block, no ligand list) -------------
 const scoring = ref<ScoringFunction>('vina')
 const exhaustiveness = ref(8)
+const preset = computed<DockingPreset>({
+  get: () => presetForExhaustiveness(exhaustiveness.value),
+  set: (value) => {
+    if (value !== 'custom') exhaustiveness.value = DOCKING_PRESETS[value]
+  },
+})
 const nPoses = ref(20)
 const energyRange = ref(3.0)
 
@@ -633,6 +646,16 @@ function statusLabel(status: string): string {
                 :value="opt.value"
               />
             </ElSelect>
+          </div>
+
+          <div class="form__field">
+            <label class="form__label">{{ t('docking.presets.label') }}</label>
+            <ElRadioGroup v-model="preset" size="small">
+              <ElRadioButton label="quick">{{ t('docking.presets.quick') }}</ElRadioButton>
+              <ElRadioButton label="standard">{{ t('docking.presets.standard') }}</ElRadioButton>
+              <ElRadioButton label="thorough">{{ t('docking.presets.thorough') }}</ElRadioButton>
+            </ElRadioGroup>
+            <div class="form__hint">{{ t('docking.presets.hint') }}</div>
           </div>
 
           <div class="form__field">

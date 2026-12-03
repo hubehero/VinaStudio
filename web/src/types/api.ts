@@ -1017,6 +1017,8 @@ export interface BatchDockingRequest {
   boxSource?: BoxSource
   ligands?: BatchLigandItem[]
   selectionId?: string
+  /** Pilot only: run the first N resolved members; the selection is unchanged. */
+  selectionLimit?: number
   scoring: ScoringFunction
   exhaustiveness: number
   nPoses: number

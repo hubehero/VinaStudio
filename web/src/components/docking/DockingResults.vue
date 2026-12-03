@@ -418,6 +418,18 @@ async function handleExportCommand(command: 'csv' | 'bundle' | 'svg'): Promise<v
         />
       </div>
 
+      <details class="result-guide">
+        <summary>{{ t('docking.interpretation.title') }}</summary>
+        <ul>
+          <li>{{ t('docking.interpretation.score') }}</li>
+          <li>{{ t('docking.interpretation.compare') }}</li>
+          <li>{{ t('docking.interpretation.best') }}</li>
+          <li>{{ t('docking.interpretation.validation') }}</li>
+          <li>{{ t('docking.interpretation.reference') }}</li>
+          <li>{{ t('docking.interpretation.report') }}</li>
+        </ul>
+      </details>
+
       <details v-if="docking.poses.length >= 2" class="cluster-panel">
         <summary>{{ t('docking.cluster.run') }}</summary>
         <div class="cluster-controls">
@@ -770,6 +782,28 @@ async function handleExportCommand(command: 'csv' | 'bundle' | 'svg'): Promise<v
 .is-best {
   color: var(--vs-accent);
   font-weight: 600;
+}
+
+.result-guide {
+  margin: 10px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--vs-border);
+  border-radius: var(--vs-radius-sm);
+  background: var(--vs-bg-sunken);
+  font-size: 12px;
+  color: var(--vs-text-muted);
+}
+
+.result-guide summary {
+  cursor: pointer;
+  color: var(--vs-text);
+  font-weight: 600;
+}
+
+.result-guide ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  line-height: 1.55;
 }
 
 .pose-nav {

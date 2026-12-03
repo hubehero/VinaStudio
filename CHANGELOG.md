@@ -12,6 +12,30 @@ entries about the product — no internal task ids or workflow narration.
 
 ## [Unreleased]
 
+## [0.7.5] - 2026-11-17
+
+### 新增
+
+- **搜索强度预设**：单任务、批量与筛选页新增“快速（8）/ 标准（16）/ 彻底（32）”，只改变 Vina 的 exhaustiveness，实际数值仍进入 Methods；不表示准确率提升。
+- **结果解读卡**：结果页明确说明亲和力是模型分数、跨打分函数不可比、top pose 仍是假设，并区分几何体检与 RMSD 对照。
+- **准备失败重试**：Catalog 准备失败时保留对话框，显示后端原因和具名被拒绝残基；仅在确有残基时提供“放宽模板检查并重试”。
+- **批量试跑**：显式队列或 Catalog selection 超过 3 个配体时，可先跑前 3 个检查受体/盒子/准备，再运行完整队列；不会修改冻结的 selection。
+- **准备决策展示**：Catalog 详情显示原子/残基数、水与 hetero 的删除/保留、组氨酸假设、altloc、忽略残基、警告与假设；结果报告也显示本次运行记录的准备假设。
+- **首次使用引导**：1IEP 示例卡提供三步路径，并跳转到 Docking 显示可见提示；不会自动开始对接。
+
+### Added
+
+- **Search-effort presets**: Quick (8), Standard (16) and Thorough (32) on single, batch and screening pages. They change only Vina exhaustiveness, and the actual value is still recorded in Methods; they do not claim better accuracy.
+- **Result-reading guide**: the result page states that affinity is a model score, scores are comparable only within the same scoring setup, the top pose remains a hypothesis, and geometry checks/RMSD are separate controls.
+- **Preparation retry**: a failed Catalog preparation keeps the dialog open, shows the backend reason and named rejected residues, and offers the relaxed-template retry only when residues were named.
+- **Batch pilot**: queues or Catalog selections larger than three can run the first three ligands as a setup check before the full run; the frozen selection is not modified.
+- **Preparation decisions**: Catalog details show atom/residue counts, removed/kept waters and hetero groups, histidine assumptions, altloc handling, excluded residues, warnings and assumptions; the result report shows the preparation assumptions recorded for the run.
+- **First-use guide**: the 1IEP example card shows a three-step path and carries a visible note into Docking; it never starts the run automatically.
+
+### Out of scope
+
+- No new docking engine, scoring function, benchmark rerun, or accuracy/enrichment claim is included.
+
 ## [0.7.4] - 2026-11-16
 
 ### 修复

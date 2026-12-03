@@ -742,6 +742,15 @@ class BatchDockingRequest(BaseModel):
         default_factory=list, max_length=BATCH_LIGAND_MAX
     )
     selectionId: str | None = None
+    selectionLimit: int | None = Field(
+        default=None,
+        ge=1,
+        le=BATCH_LIGAND_MAX,
+        description=(
+            "Only for a selectionId: run the first N resolved members. The "
+            "selection itself is not modified; omitted means all members."
+        ),
+    )
     scoring: ScoringFunction = "vina"
     exhaustiveness: int = Field(default=8, ge=1, le=512)
     nPoses: int = Field(default=20, ge=1, le=100)
@@ -772,6 +781,8 @@ class BatchDockingRequest(BaseModel):
     def _ligand_source(self) -> BatchDockingRequest:
         if bool(self.selectionId) == bool(self.ligands):
             raise ValueError("give exactly one of ligands or selectionId")
+        if self.selectionLimit is not None and not self.selectionId:
+            raise ValueError("selectionLimit requires selectionId")
         _validate_box_values(self.center, self.size)
         _validate_weights(self.scoring, self.weights, None)
         return self
